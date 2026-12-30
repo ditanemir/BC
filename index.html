@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalender To-Do & Habit Tracker (Akumulasi Bulanan & Tahunan)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Animasi halus untuk transisi tanggal */
+        .day-cell {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .day-cell:active {
+            transform: scale(0.94);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header Utama -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-sm shadow-emerald-200 shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Kalender To-Do & Habit Tracker</h1>
+                        <p class="text-xs text-slate-500 font-medium">Akumulasi Bulanan, Tahunan & Sepanjang Waktu</p>
+                    </div>
+                </div>
+
+                <!-- Navigasi Tahun & Tombol Ekspor -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                        <button id="btnPrevYear" title="Tahun Sebelumnya" class="p-2 rounded-lg hover:bg-white hover:shadow-sm text-slate-600 hover:text-slate-900 transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                            </svg>
+                        </button>
+                        <select id="selectYear" class="bg-transparent font-bold text-sm text-slate-800 px-2 py-1 focus:outline-none cursor-pointer">
+                            <!-- Diisi via JS -->
+                        </select>
+                        <button id="btnNextYear" title="Tahun Berikutnya" class="p-2 rounded-lg hover:bg-white hover:shadow-sm text-slate-600 hover:text-slate-900 transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Sidebar Kiri: Daftar To-Do & Cadangkan/Pulihkan -->
+            <aside class="lg:col-span-3 space-y-4">
+                <!-- Daftar To-Do / Habit -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Daftar To-Do / Habit</h2>
+                        <span id="habitCountBadge" class="text-xs font-semibold px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full">1</span>
+                    </div>
+
+                    <!-- Form Tambah To-Do Baru -->
+                    <form id="addHabitForm" class="flex gap-2 mb-4">
+                        <input 
+                            type="text" 
+                            id="newHabitInput" 
+                            placeholder="Tambah target baru..." 
+                            maxlength="40"
+                            class="flex-1 min-w-0 text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition"
+                            required
+                        >
+                        <button 
+                            type="submit" 
+                            title="Tambah To-Do"
+                            class="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-2 rounded-xl font-semibold text-sm shadow-sm shadow-emerald-200 transition flex items-center justify-center shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                            </svg>
+                        </button>
+                    </form>
+
+                    <!-- List Item To-Do -->
+                    <div id="habitList" class="space-y-1.5 max-h-[300px] overflow-y-auto pr-1">
+                        <!-- Diisi via JS -->
+                    </div>
+                </div>
+
+                <!-- Panel Cadangkan, Pulihkan & Ekspor CSV -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+                    <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider mb-1">Data & Laporan</h2>
+                    
+                    <button id="btnExportCsv" class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Ekspor CSV Rekap Tahunan
+                    </button>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btnExportJson" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200 transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                            Cadangkan JSON
+                        </button>
+                        <button id="btnImportJson" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200 transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                            </svg>
+                            Pulihkan JSON
+                        </button>
+                        <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
+                    </div>
+                </div>
+
+                <!-- Info Penyimpanan -->
+                <div class="bg-blue-50/70 rounded-2xl border border-blue-100 p-4 text-blue-900">
+                    <div class="flex items-start gap-2.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <p class="text-[11px] leading-relaxed text-blue-800">
+                            Semua data tersimpan otomatis di browser (<strong>localStorage</strong>). Gunakan <strong>Cadangkan JSON</strong> untuk menyimpan salinan ke perangkat Anda.
+                        </p>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Area Kanan: 3 Kartu Akumulasi, Kalender, Ringkasan 12 Bulan & Rekap Multi-Tahun -->
+            <section class="lg:col-span-9 space-y-6">
+
+                <!-- 3 Kartu Akumulasi Otomatis -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Kartu 1: Akumulasi Bulan Ini -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+                        <div class="flex items-start justify-between mb-3">
+                            <div>
+                                <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Bulan Ini</p>
+                                <h3 id="statMonthTitle" class="text-base font-bold text-slate-900 mt-0.5">Januari 2026</h3>
+                            </div>
+                            <span id="statMonthPercent" class="text-2xl font-extrabold text-emerald-600">0%</span>
+                        </div>
+                        <div>
+                            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mb-2.5">
+                                <div id="statMonthBar" class="bg-emerald-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs font-medium text-slate-600">
+                                <span>Selesai: <strong id="statMonthDone" class="text-slate-900">0</strong></span>
+                                <span>Sisa: <strong id="statMonthRemaining" class="text-slate-900">31</strong></span>
+                                <span>Total: <strong id="statMonthTotal" class="text-slate-900">31</strong></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kartu 2: Akumulasi Tahun Ini -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+                        <div class="flex items-start justify-between mb-3">
+                            <div>
+                                <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Tahun Ini</p>
+                                <h3 id="statYearTitle" class="text-base font-bold text-slate-900 mt-0.5">Tahun 2026</h3>
+                            </div>
+                            <span id="statYearPercent" class="text-2xl font-extrabold text-blue-600">0%</span>
+                        </div>
+                        <div>
+                            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mb-2.5">
+                                <div id="statYearBar" class="bg-blue-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs font-medium text-slate-600">
+                                <span>Selesai: <strong id="statYearDone" class="text-slate-900">0</strong></span>
+                                <span>Sisa: <strong id="statYearRemaining" class="text-slate-900">365</strong></span>
+                                <span>Total: <strong id="statYearTotal" class="text-slate-900">365</strong></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kartu 3: Akumulasi Semua Tahun (Sepanjang Waktu) -->
+                    <div class="bg-gradient-to-br from-indigo-600 to-violet-700 rounded-2xl shadow-sm p-5 text-white flex flex-col justify-between">
+                        <div class="flex items-start justify-between mb-2">
+                            <div>
+                                <p class="text-[11px] font-bold text-indigo-100 uppercase tracking-wider">Semua Tahun</p>
+                                <h3 class="text-base font-bold text-white mt-0.5">Sepanjang Waktu</h3>
+                            </div>
+                            <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                                </svg>
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            <div class="flex items-baseline gap-1.5">
+                                <span id="statAllTimeDone" class="text-3xl font-extrabold tracking-tight">0</span>
+                                <span class="text-xs font-medium text-indigo-100">hari selesai</span>
+                            </div>
+                            <p class="text-[11px] text-indigo-100/90 mt-1">
+                                Tercatat lintas <strong id="statAllTimeYears" class="text-white">1</strong> tahun aktif
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel Kalender Utama -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+                    <!-- Header Kalender: Pilih Bulan & Aksi Cepat -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <button id="btnPrevMonth" title="Bulan Sebelumnya" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                                </svg>
+                            </button>
+                            <select id="selectMonth" class="text-base sm:text-lg font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 cursor-pointer">
+                                <!-- Diisi via JS -->
+                            </select>
+                            <button id="btnNextMonth" title="Bulan Berikutnya" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- Aksi Cepat -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button id="btnCheckAllMonth" class="text-xs font-semibold px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition flex items-center gap-1.5">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                </svg>
+                                Tandai Semua
+                            </button>
+                            <button id="btnResetMonth" class="text-xs font-semibold px-3 py-2 rounded-xl bg-slate-50 text-slate-600 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 border border-slate-200 transition flex items-center gap-1.5">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                </svg>
+                                Reset Bulan Ini
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Indikator Aktif Habit -->
+                    <div class="mt-4 mb-4 flex items-center justify-between flex-wrap gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                            <span class="text-sm font-medium text-slate-600">Aktif: <strong id="activeHabitLabel" class="text-slate-900">To-Do Utama</strong></span>
+                        </div>
+                        <div class="flex items-center gap-4 text-xs text-slate-500">
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-100 border border-slate-200 inline-block"></span> Belum</span>
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Selesai</span>
+                        </div>
+                    </div>
+
+                    <!-- Header Nama Hari (Sen - Min) -->
+                    <div class="grid grid-cols-7 gap-2 mb-2 text-center">
+                        <div class="text-xs font-bold text-slate-400 uppercase py-1">Sen</div>
+                        <div class="text-xs font-bold text-slate-400 uppercase py-1">Sel</div>
+                        <div class="text-xs font-bold text-slate-400 uppercase py-1">Rab</div>
+                        <div class="text-xs font-bold text-slate-400 uppercase py-1">Kam</div>
+                        <div class="text-xs font-bold text-slate-400 uppercase py-1">Jum</div>
+                        <div class="text-xs font-bold text-rose-400 uppercase py-1">Sab</div>
+                        <div class="text-xs font-bold text-rose-500 uppercase py-1">Min</div>
+                    </div>
+
+                    <!-- Grid Tanggal Kalender -->
+                    <div id="calendarGrid" class="grid grid-cols-7 gap-2 sm:gap-3">
+                        <!-- Diisi via JS -->
+                    </div>
+                </div>
+
+                <!-- Ringkasan 12 Bulan -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <h3 class="text-base font-bold text-slate-900">Ringkasan 12 Bulan (<span id="summaryYearLabel">2026</span>)</h3>
+                        <span class="text-xs text-slate-500">Klik bulan untuk berpindah cepat</span>
+                    </div>
+                    <div id="monthlySummaryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                        <!-- Diisi via JS -->
+                    </div>
+                </div>
+
+                <!-- Tabel Rekap Akumulasi Setiap Tahun (Multi-Year Summary) -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Rekap Akumulasi Setiap Tahun</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Perbandingan capaian seluruh tahun yang tercatat untuk <strong id="multiYearHabitName" class="text-slate-700">To-Do Utama</strong></p>
+                        </div>
+                        <span id="multiYearBadge" class="text-xs font-semibold px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-full self-start sm:self-auto">1 Tahun</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                                    <th class="py-3 pr-4">Tahun</th>
+                                    <th class="py-3 px-4">Total Selesai</th>
+                                    <th class="py-3 px-4">Total Hari</th>
+                                    <th class="py-3 px-4 min-w-[160px]">Persentase & Progres</th>
+                                    <th class="py-3 pl-4 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="yearlySummaryBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto py-6 text-center text-xs text-slate-400">
+        Kalender To-Do & Habit Tracker (Akumulasi Bulanan & Tahunan) &bull; Penyimpanan Lokal Browser
+    </footer>
+
+    <!-- Modal Kustom (Edit / Hapus / Reset tanpa alert/confirm bawaan) -->
+    <div id="customModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-sm w-full p-6 transform transition-all">
+            <h3 id="modalTitle" class="text-lg font-bold text-slate-900 mb-2">Judul Modal</h3>
+            <p id="modalMessage" class="text-sm text-slate-600 mb-4 hidden"></p>
+            <input type="text" id="modalInput" maxlength="40" class="w-full text-sm px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 mb-4 hidden">
+            <div class="flex justify-end gap-2">
+                <button id="modalCancel" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+                <button id="modalConfirm" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-500 hover:bg-emerald-600 transition">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifikasi Toast Kustom -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // Konstanta Nama Bulan & Storage Key
+            const MONTH_NAMES = [
+                'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+            ];
+            const STORAGE_KEY = 'kalender_todo_habit_v1';
+
+            // State Aplikasi
+            const today = new Date();
+            let state = {
+                currentYear: today.getFullYear(),
+                currentMonth: today.getMonth(),
+                activeHabitId: 'default-1',
+                habits: [
+                    { id: 'default-1', name: 'To-Do Utama' }
+                ],
+                // Struktur records: { [habitId]: { "2026-01-01": true, ... } }
+                records: {}
+            };
+
+            // Elemen DOM
+            const els = {
+                selectYear: document.getElementById('selectYear'),
+                btnPrevYear: document.getElementById('btnPrevYear'),
+                btnNextYear: document.getElementById('btnNextYear'),
+                selectMonth: document.getElementById('selectMonth'),
+                btnPrevMonth: document.getElementById('btnPrevMonth'),
+                btnNextMonth: document.getElementById('btnNextMonth'),
+                addHabitForm: document.getElementById('addHabitForm'),
+                newHabitInput: document.getElementById('newHabitInput'),
+                habitList: document.getElementById('habitList'),
+                habitCountBadge: document.getElementById('habitCountBadge'),
+                activeHabitLabel: document.getElementById('activeHabitLabel'),
+                calendarGrid: document.getElementById('calendarGrid'),
+                btnCheckAllMonth: document.getElementById('btnCheckAllMonth'),
+                btnResetMonth: document.getElementById('btnResetMonth'),
+                // Ekspor / Impor
+                btnExportCsv: document.getElementById('btnExportCsv'),
+                btnExportJson: document.getElementById('btnExportJson'),
+                btnImportJson: document.getElementById('btnImportJson'),
+                importFileInput: document.getElementById('importFileInput'),
+                // Statistik Bulan & Tahun & Sepanjang Waktu
+                statMonthTitle: document.getElementById('statMonthTitle'),
+                statMonthPercent: document.getElementById('statMonthPercent'),
+                statMonthBar: document.getElementById('statMonthBar'),
+                statMonthDone: document.getElementById('statMonthDone'),
+                statMonthRemaining: document.getElementById('statMonthRemaining'),
+                statMonthTotal: document.getElementById('statMonthTotal'),
+                statYearTitle: document.getElementById('statYearTitle'),
+                statYearPercent: document.getElementById('statYearPercent'),
+                statYearBar: document.getElementById('statYearBar'),
+                statYearDone: document.getElementById('statYearDone'),
+                statYearRemaining: document.getElementById('statYearRemaining'),
+                statYearTotal: document.getElementById('statYearTotal'),
+                statAllTimeDone: document.getElementById('statAllTimeDone'),
+                statAllTimeYears: document.getElementById('statAllTimeYears'),
+                // Ringkasan 12 Bulan & Multi-Tahun
+                summaryYearLabel: document.getElementById('summaryYearLabel'),
+                monthlySummaryGrid: document.getElementById('monthlySummaryGrid'),
+                multiYearHabitName: document.getElementById('multiYearHabitName'),
+                multiYearBadge: document.getElementById('multiYearBadge'),
+                yearlySummaryBody: document.getElementById('yearlySummaryBody'),
+                // Modal & Toast
+                modal: document.getElementById('customModal'),
+                modalTitle: document.getElementById('modalTitle'),
+                modalMessage: document.getElementById('modalMessage'),
+                modalInput: document.getElementById('modalInput'),
+                modalCancel: document.getElementById('modalCancel'),
+                modalConfirm: document.getElementById('modalConfirm'),
+                toastContainer: document.getElementById('toastContainer')
+            };
+
+            let modalCallback = null;
+
+            // --- FUNGSI NOTIFIKASI TOAST ---
+            function showToast(message, type = 'success') {
+                const toast = document.createElement('div');
+                const bgClass = type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white';
+                toast.className = `${bgClass} px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 pointer-events-auto transition-all duration-300 opacity-0 translate-y-2`;
+                toast.textContent = message;
+                els.toastContainer.appendChild(toast);
+
+                requestAnimationFrame(() => {
+                    toast.classList.remove('opacity-0', 'translate-y-2');
+                });
+
+                setTimeout(() => {
+                    toast.classList.add('opacity-0', 'translate-y-2');
+                    setTimeout(() => toast.remove(), 300);
+                }, 2600);
+            }
+
+            // --- FUNGSI BANTUAN TANGGAL ---
+            function isLeapYear(year) {
+                return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+            }
+
+            function getDaysInMonth(year, monthIndex) {
+                return new Date(year, monthIndex + 1, 0).getDate();
+            }
+
+            function getDaysInYear(year) {
+                return isLeapYear(year) ? 366 : 365;
+            }
+
+            function formatDateKey(year, monthIndex, day) {
+                const m = String(monthIndex + 1).padStart(2, '0');
+                const d = String(day).padStart(2, '0');
+                return `${year}-${m}-${d}`;
+            }
+
+            // --- PENYIMPANAN LOCALSTORAGE ---
+            function loadState() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && Array.isArray(parsed.habits) && parsed.habits.length > 0) {
+                            state = {
+                                ...state,
+                                ...parsed
+                            };
+                        }
+                    }
+                } catch (e) {
+                    console.error('Gagal memuat data dari localStorage:', e);
+                }
+            }
+
+            function saveState() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                } catch (e) {
+                    console.error('Gagal menyimpan data ke localStorage:', e);
+                }
+            }
+
+            // --- MODAL KUSTOM ---
+            function openModal({ title, message = '', showInput = false, inputValue = '', confirmText = 'Simpan', isDanger = false, onConfirm }) {
+                els.modalTitle.textContent = title;
+                
+                if (message) {
+                    els.modalMessage.textContent = message;
+                    els.modalMessage.classList.remove('hidden');
+                } else {
+                    els.modalMessage.classList.add('hidden');
+                }
+
+                if (showInput) {
+                    els.modalInput.value = inputValue;
+                    els.modalInput.classList.remove('hidden');
+                    setTimeout(() => els.modalInput.focus(), 50);
+                } else {
+                    els.modalInput.classList.add('hidden');
+                }
+
+                els.modalConfirm.textContent = confirmText;
+                els.modalConfirm.className = isDanger
+                    ? 'px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-500 hover:bg-rose-600 transition'
+                    : 'px-4 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-500 hover:bg-emerald-600 transition';
+
+                modalCallback = onConfirm;
+                els.modal.classList.remove('hidden');
+                els.modal.classList.add('flex');
+            }
+
+            function closeModal() {
+                els.modal.classList.add('hidden');
+                els.modal.classList.remove('flex');
+                modalCallback = null;
+            }
+
+            els.modalCancel.addEventListener('click', closeModal);
+            els.modal.addEventListener('click', (e) => {
+                if (e.target === els.modal) closeModal();
+            });
+            els.modalConfirm.addEventListener('click', () => {
+                if (typeof modalCallback === 'function') {
+                    modalCallback(els.modalInput.value.trim());
+                }
+                closeModal();
+            });
+            els.modalInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    els.modalConfirm.click();
+                }
+            });
+
+            // --- INISIALISASI DROPDOWN ---
+            function populateDropdowns() {
+                // Tahun: 2020 s.d. 2035
+                els.selectYear.innerHTML = '';
+                for (let y = 2020; y <= 2035; y++) {
+                    const opt = document.createElement('option');
+                    opt.value = y;
+                    opt.textContent = y;
+                    if (y === state.currentYear) opt.selected = true;
+                    els.selectYear.appendChild(opt);
+                }
+
+                // Bulan
+                els.selectMonth.innerHTML = '';
+                MONTH_NAMES.forEach((name, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = idx;
+                    opt.textContent = name;
+                    if (idx === state.currentMonth) opt.selected = true;
+                    els.selectMonth.appendChild(opt);
+                });
+            }
+
+            // --- RENDER DAFTAR TO-DO / HABIT ---
+            function renderHabits() {
+                els.habitList.innerHTML = '';
+                els.habitCountBadge.textContent = state.habits.length;
+
+                const activeHabit = state.habits.find(h => h.id === state.activeHabitId) || state.habits[0];
+                state.activeHabitId = activeHabit.id;
+                els.activeHabitLabel.textContent = activeHabit.name;
+                els.multiYearHabitName.textContent = activeHabit.name;
+
+                state.habits.forEach(habit => {
+                    const isActive = habit.id === state.activeHabitId;
+                    const item = document.createElement('div');
+                    item.className = `group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl cursor-pointer transition border ${
+                        isActive 
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900 font-semibold shadow-sm' 
+                            : 'bg-white border-transparent hover:bg-slate-50 text-slate-700'
+                    }`;
+
+                    item.innerHTML = `
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span class="w-2 h-2 rounded-full shrink-0 ${isActive ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
+                            <span class="text-sm truncate">${escapeHtml(habit.name)}</span>
+                        </div>
+                        <div class="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition shrink-0">
+                            <button type="button" data-action="edit" title="Edit Nama" class="p-1 rounded-lg hover:bg-white text-slate-400 hover:text-blue-600 transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                                </svg>
+                            </button>
+                            ${state.habits.length > 1 ? `
+                            <button type="button" data-action="delete" title="Hapus" class="p-1 rounded-lg hover:bg-white text-slate-400 hover:text-rose-600 transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>` : ''}
+                        </div>
+                    `;
+
+                    item.addEventListener('click', (e) => {
+                        const actionBtn = e.target.closest('button[data-action]');
+                        if (actionBtn) {
+                            e.stopPropagation();
+                            const action = actionBtn.dataset.action;
+                            if (action === 'edit') {
+                                openModal({
+                                    title: 'Edit Nama To-Do',
+                                    showInput: true,
+                                    inputValue: habit.name,
+                                    confirmText: 'Simpan',
+                                    onConfirm: (val) => {
+                                        if (val) {
+                                            habit.name = val;
+                                            saveState();
+                                            renderAll();
+                                            showToast('Nama To-Do diperbarui');
+                                        }
+                                    }
+                                });
+                            } else if (action === 'delete') {
+                                openModal({
+                                    title: 'Hapus To-Do?',
+                                    message: `Semua riwayat centang untuk "${habit.name}" akan ikut terhapus secara permanen.`,
+                                    confirmText: 'Hapus',
+                                    isDanger: true,
+                                    onConfirm: () => {
+                                        state.habits = state.habits.filter(h => h.id !== habit.id);
+                                        delete state.records[habit.id];
+                                        if (state.activeHabitId === habit.id) {
+                                            state.activeHabitId = state.habits[0].id;
+                                        }
+                                        saveState();
+                                        renderAll();
+                                        showToast('To-Do berhasil dihapus');
+                                    }
+                                });
+                            }
+                            return;
+                        }
+                        state.activeHabitId = habit.id;
+                        saveState();
+                        renderAll();
+                    });
+
+                    els.habitList.appendChild(item);
+                });
+            }
+
+            // --- RENDER KALENDER ---
+            function renderCalendar() {
+                els.calendarGrid.innerHTML = '';
+                const year = state.currentYear;
+                const month = state.currentMonth;
+                const daysInMonth = getDaysInMonth(year, month);
+                
+                // Konversi agar Senin = 0, Minggu = 6
+                let firstDayOfWeek = new Date(year, month, 1).getDay();
+                firstDayOfWeek = (firstDayOfWeek === 0) ? 6 : firstDayOfWeek - 1;
+
+                const habitRecords = state.records[state.activeHabitId] || {};
+
+                // Slot kosong sebelum tanggal 1
+                for (let i = 0; i < firstDayOfWeek; i++) {
+                    const emptyCell = document.createElement('div');
+                    emptyCell.className = 'aspect-square rounded-xl bg-slate-50/50 border border-dashed border-slate-100';
+                    els.calendarGrid.appendChild(emptyCell);
+                }
+
+                // Tanggal 1 s.d. akhir bulan
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dateKey = formatDateKey(year, month, day);
+                    const isChecked = !!habitRecords[dateKey];
+
+                    const cell = document.createElement('button');
+                    cell.type = 'button';
+                    cell.className = `day-cell aspect-square rounded-xl flex flex-col items-center justify-center relative border font-bold text-base sm:text-lg focus:outline-none focus:ring-2 focus:ring-emerald-400/50 ${
+                        isChecked
+                            ? 'bg-emerald-500 border-emerald-600 text-white shadow-sm shadow-emerald-200 hover:bg-emerald-600'
+                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700'
+                    }`;
+
+                    cell.innerHTML = `
+                        <span>${day}</span>
+                        ${isChecked ? `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 sm:w-4 sm:h-4 mt-0.5 opacity-95" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>` : ''}
+                    `;
+
+                    cell.addEventListener('click', () => {
+                        if (!state.records[state.activeHabitId]) {
+                            state.records[state.activeHabitId] = {};
+                        }
+                        if (state.records[state.activeHabitId][dateKey]) {
+                            delete state.records[state.activeHabitId][dateKey];
+                        } else {
+                            state.records[state.activeHabitId][dateKey] = true;
+                        }
+                        saveState();
+                        renderCalendar();
+                        renderStatsAndSummary();
+                    });
+
+                    els.calendarGrid.appendChild(cell);
+                }
+            }
+
+            // --- RENDER STATISTIK, RINGKASAN 12 BULAN & MULTI-TAHUN ---
+            function renderStatsAndSummary() {
+                const year = state.currentYear;
+                const month = state.currentMonth;
+                const habitRecords = state.records[state.activeHabitId] || {};
+
+                // 1. Hitung per bulan aktif
+                const daysInMonth = getDaysInMonth(year, month);
+                let monthDone = 0;
+                for (let d = 1; d <= daysInMonth; d++) {
+                    if (habitRecords[formatDateKey(year, month, d)]) monthDone++;
+                }
+                const monthPercent = Math.round((monthDone / daysInMonth) * 100);
+
+                els.statMonthTitle.textContent = `${MONTH_NAMES[month]} ${year}`;
+                els.statMonthPercent.textContent = `${monthPercent}%`;
+                els.statMonthBar.style.width = `${monthPercent}%`;
+                els.statMonthDone.textContent = monthDone;
+                els.statMonthRemaining.textContent = daysInMonth - monthDone;
+                els.statMonthTotal.textContent = daysInMonth;
+
+                // 2. Hitung akumulasi setahun penuh & render grid 12 bulan
+                const totalDaysYear = getDaysInYear(year);
+                let yearDone = 0;
+                els.monthlySummaryGrid.innerHTML = '';
+
+                for (let m = 0; m < 12; m++) {
+                    const daysInM = getDaysInMonth(year, m);
+                    let doneInM = 0;
+                    for (let d = 1; d <= daysInM; d++) {
+                        if (habitRecords[formatDateKey(year, m, d)]) doneInM++;
+                    }
+                    yearDone += doneInM;
+                    const pctInM = Math.round((doneInM / daysInM) * 100);
+                    const isCurrent = m === month;
+
+                    const card = document.createElement('button');
+                    card.type = 'button';
+                    card.className = `text-left p-3 rounded-xl border transition focus:outline-none ${
+                        isCurrent
+                            ? 'bg-emerald-50 border-emerald-400 ring-2 ring-emerald-500/20'
+                            : 'bg-slate-50 border-slate-200 hover:bg-white hover:border-emerald-300'
+                    }`;
+
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-bold ${isCurrent ? 'text-emerald-800' : 'text-slate-700'}">${MONTH_NAMES[m]}</span>
+                            <span class="text-xs font-bold ${pctInM === 100 ? 'text-emerald-600' : 'text-slate-500'}">${pctInM}%</span>
+                        </div>
+                        <div class="w-full bg-slate-200/80 h-1.5 rounded-full overflow-hidden mb-1.5">
+                            <div class="bg-emerald-500 h-full rounded-full transition-all duration-300" style="width: ${pctInM}%"></div>
+                        </div>
+                        <div class="text-[11px] font-medium text-slate-500">${doneInM}/${daysInM} hari</div>
+                    `;
+
+                    card.addEventListener('click', () => {
+                        state.currentMonth = m;
+                        els.selectMonth.value = m;
+                        saveState();
+                        renderCalendar();
+                        renderStatsAndSummary();
+                    });
+
+                    els.monthlySummaryGrid.appendChild(card);
+                }
+
+                const yearPercent = Math.round((yearDone / totalDaysYear) * 100);
+                els.statYearTitle.textContent = `Tahun ${year}${isLeapYear(year) ? ' (Kabisat)' : ''}`;
+                els.statYearPercent.textContent = `${yearPercent}%`;
+                els.statYearBar.style.width = `${yearPercent}%`;
+                els.statYearDone.textContent = yearDone;
+                els.statYearRemaining.textContent = totalDaysYear - yearDone;
+                els.statYearTotal.textContent = totalDaysYear;
+                els.summaryYearLabel.textContent = year;
+
+                // 3. Hitung Akumulasi Semua Tahun (Sepanjang Waktu) & Tabel Multi-Tahun
+                const yearCounts = {};
+                let allTimeDone = 0;
+
+                Object.keys(habitRecords).forEach(dateKey => {
+                    if (habitRecords[dateKey]) {
+                        const y = parseInt(dateKey.split('-')[0], 10);
+                        if (!isNaN(y)) {
+                            yearCounts[y] = (yearCounts[y] || 0) + 1;
+                            allTimeDone++;
+                        }
+                    }
+                });
+
+                // Pastikan tahun saat ini selalu muncul di tabel
+                if (yearCounts[year] === undefined) {
+                    yearCounts[year] = 0;
+                }
+
+                const sortedYears = Object.keys(yearCounts).map(Number).sort((a, b) => b - a);
+                els.statAllTimeDone.textContent = allTimeDone.toLocaleString('id-ID');
+                els.statAllTimeYears.textContent = sortedYears.length;
+                els.multiYearBadge.textContent = `${sortedYears.length} Tahun`;
+
+                els.yearlySummaryBody.innerHTML = '';
+                sortedYears.forEach(y => {
+                    const done = yearCounts[y] || 0;
+                    const total = getDaysInYear(y);
+                    const pct = Math.round((done / total) * 100);
+                    const isSelected = y === state.currentYear;
+
+                    const tr = document.createElement('tr');
+                    tr.className = isSelected ? 'bg-blue-50/40' : 'hover:bg-slate-50 transition';
+
+                    tr.innerHTML = `
+                        <td class="py-3 pr-4 font-bold text-slate-900 whitespace-nowrap">
+                            ${y}
+                            ${isLeapYear(y) ? '<span class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded">Kabisat</span>' : ''}
+                            ${isSelected ? '<span class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded">Aktif</span>' : ''}
+                        </td>
+                        <td class="py-3 px-4 font-semibold text-emerald-700 whitespace-nowrap">${done} hari</td>
+                        <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${total} hari</td>
+                        <td class="py-3 px-4">
+                            <div class="flex items-center gap-2.5">
+                                <div class="flex-1 bg-slate-200/80 h-2 rounded-full overflow-hidden">
+                                    <div class="bg-blue-500 h-full rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                                </div>
+                                <span class="text-xs font-bold text-slate-700 w-9 text-right">${pct}%</span>
+                            </div>
+                        </td>
+                        <td class="py-3 pl-4 text-right whitespace-nowrap">
+                            <button type="button" data-open-year="${y}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                                isSelected
+                                    ? 'bg-slate-100 text-slate-400 cursor-default'
+                                    : 'bg-slate-900 text-white hover:bg-slate-700'
+                            }" ${isSelected ? 'disabled' : ''}>
+                                ${isSelected ? 'Sedang Dibuka' : 'Buka'}
+                            </button>
+                        </td>
+                    `;
+
+                    const openBtn = tr.querySelector('button[data-open-year]');
+                    if (openBtn && !isSelected) {
+                        openBtn.addEventListener('click', () => {
+                            state.currentYear = y;
+                            saveState();
+                            renderAll();
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                        });
+                    }
+
+                    els.yearlySummaryBody.appendChild(tr);
+                });
+            }
+
+            function renderAll() {
+                // Pastikan tahun saat ini ada di dropdown jika hasil impor di luar 2020-2035
+                if (!Array.from(els.selectYear.options).some(opt => Number(opt.value) === state.currentYear)) {
+                    const opt = document.createElement('option');
+                    opt.value = state.currentYear;
+                    opt.textContent = state.currentYear;
+                    els.selectYear.appendChild(opt);
+                }
+                els.selectYear.value = state.currentYear;
+                els.selectMonth.value = state.currentMonth;
+                renderHabits();
+                renderCalendar();
+                renderStatsAndSummary();
+            }
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            // --- FUNGSI EKSPOR & IMPOR ---
+            function downloadFile(content, filename, mimeType) {
+                const blob = new Blob([content], { type: mimeType });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+
+            // Ekspor CSV Rekap Tahunan
+            els.btnExportCsv.addEventListener('click', () => {
+                const activeHabit = state.habits.find(h => h.id === state.activeHabitId) || state.habits[0];
+                const habitRecords = state.records[activeHabit.id] || {};
+                const year = state.currentYear;
+
+                let csv = `Laporan Tahunan: "${activeHabit.name.replace(/"/g, '""')}" - Tahun ${year}\n`;
+                csv += 'Bulan,Hari Selesai,Total Hari,Persentase (%)\n';
+
+                let totalDone = 0;
+                const totalYear = getDaysInYear(year);
+
+                for (let m = 0; m < 12; m++) {
+                    const daysInM = getDaysInMonth(year, m);
+                    let doneInM = 0;
+                    for (let d = 1; d <= daysInM; d++) {
+                        if (habitRecords[formatDateKey(year, m, d)]) doneInM++;
+                    }
+                    totalDone += doneInM;
+                    const pct = ((doneInM / daysInM) * 100).toFixed(1);
+                    csv += `${MONTH_NAMES[m]},${doneInM},${daysInM},${pct}%\n`;
+                }
+
+                const pctYear = ((totalDone / totalYear) * 100).toFixed(1);
+                csv += `TOTAL TAHUNAN,${totalDone},${totalYear},${pctYear}%\n`;
+
+                const safeName = activeHabit.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                downloadFile(csv, `rekap-${safeName}-${year}.csv`, 'text/csv;charset=utf-8;');
+                showToast(`Rekap CSV tahun ${year} berhasil diunduh`);
+            });
+
+            // Ekspor JSON (Cadangkan)
+            els.btnExportJson.addEventListener('click', () => {
+                const dataStr = JSON.stringify(state, null, 2);
+                const dateStamp = new Date().toISOString().slice(0, 10);
+                downloadFile(dataStr, `cadangan-kalender-todo-${dateStamp}.json`, 'application/json');
+                showToast('Cadangan JSON berhasil diunduh');
+            });
+
+            // Impor JSON (Pulihkan)
+            els.btnImportJson.addEventListener('click', () => {
+                els.importFileInput.value = '';
+                els.importFileInput.click();
+            });
+
+            els.importFileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    try {
+                        const parsed = JSON.parse(ev.target.result);
+                        if (!parsed || !Array.isArray(parsed.habits) || parsed.habits.length === 0 || typeof parsed.records !== 'object') {
+                            throw new Error('Format file tidak valid');
+                        }
+                        state = {
+                            currentYear: Number(parsed.currentYear) || today.getFullYear(),
+                            currentMonth: Number(parsed.currentMonth) || 0,
+                            activeHabitId: parsed.activeHabitId || parsed.habits[0].id,
+                            habits: parsed.habits,
+                            records: parsed.records
+                        };
+                        saveState();
+                        renderAll();
+                        showToast('Data berhasil dipulihkan!');
+                    } catch (err) {
+                        showToast('Gagal memulihkan: file JSON tidak valid', 'error');
+                    }
+                };
+                reader.readAsText(file);
+            });
+
+            // --- EVENT LISTENERS NAVIGASI & AKSI ---
+            els.selectYear.addEventListener('change', (e) => {
+                state.currentYear = parseInt(e.target.value, 10);
+                saveState();
+                renderCalendar();
+                renderStatsAndSummary();
+            });
+
+            els.btnPrevYear.addEventListener('click', () => {
+                if (state.currentYear > 2020) {
+                    state.currentYear--;
+                    saveState();
+                    renderAll();
+                }
+            });
+
+            els.btnNextYear.addEventListener('click', () => {
+                if (state.currentYear < 2035) {
+                    state.currentYear++;
+                    saveState();
+                    renderAll();
+                }
+            });
+
+            els.selectMonth.addEventListener('change', (e) => {
+                state.currentMonth = parseInt(e.target.value, 10);
+                saveState();
+                renderCalendar();
+                renderStatsAndSummary();
+            });
+
+            els.btnPrevMonth.addEventListener('click', () => {
+                if (state.currentMonth === 0) {
+                    if (state.currentYear > 2020) {
+                        state.currentYear--;
+                        state.currentMonth = 11;
+                    }
+                } else {
+                    state.currentMonth--;
+                }
+                saveState();
+                renderAll();
+            });
+
+            els.btnNextMonth.addEventListener('click', () => {
+                if (state.currentMonth === 11) {
+                    if (state.currentYear < 2035) {
+                        state.currentYear++;
+                        state.currentMonth = 0;
+                    }
+                } else {
+                    state.currentMonth++;
+                }
+                saveState();
+                renderAll();
+            });
+
+            els.addHabitForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = els.newHabitInput.value.trim();
+                if (!name) return;
+
+                const newHabit = {
+                    id: 'habit-' + Date.now(),
+                    name
+                };
+                state.habits.push(newHabit);
+                state.activeHabitId = newHabit.id;
+                els.newHabitInput.value = '';
+                saveState();
+                renderAll();
+                showToast(`"${name}" ditambahkan`);
+            });
+
+            els.btnCheckAllMonth.addEventListener('click', () => {
+                const daysInMonth = getDaysInMonth(state.currentYear, state.currentMonth);
+                if (!state.records[state.activeHabitId]) {
+                    state.records[state.activeHabitId] = {};
+                }
+                for (let d = 1; d <= daysInMonth; d++) {
+                    state.records[state.activeHabitId][formatDateKey(state.currentYear, state.currentMonth, d)] = true;
+                }
+                saveState();
+                renderCalendar();
+                renderStatsAndSummary();
+                showToast('Semua tanggal bulan ini ditandai selesai');
+            });
+
+            els.btnResetMonth.addEventListener('click', () => {
+                openModal({
+                    title: 'Reset Bulan Ini?',
+                    message: `Hapus semua tanda centang hijau pada bulan ${MONTH_NAMES[state.currentMonth]} ${state.currentYear}?`,
+                    confirmText: 'Ya, Reset',
+                    isDanger: true,
+                    onConfirm: () => {
+                        const daysInMonth = getDaysInMonth(state.currentYear, state.currentMonth);
+                        if (state.records[state.activeHabitId]) {
+                            for (let d = 1; d <= daysInMonth; d++) {
+                                delete state.records[state.activeHabitId][formatDateKey(state.currentYear, state.currentMonth, d)];
+                            }
+                        }
+                        saveState();
+                        renderCalendar();
+                        renderStatsAndSummary();
+                        showToast('Bulan ini berhasil direset');
+                    }
+                });
+            });
+
+            // --- INISIALISASI AWAL ---
+            loadState();
+            populateDropdowns();
+            renderAll();
+        })();
+    </script>
+</body>
+</html>
